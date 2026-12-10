@@ -2162,6 +2162,7 @@ public class Bot implements Runnable {
    }
 
    private void watch(class_2561 text) {
+      AuthHook.onMessage(this, text);
       String plain = class_124.method_539(text.getString());
       if (plain != null) {
          String lower = plain.toLowerCase(Locale.ROOT);

@@ -35,6 +35,7 @@ public class AnabotyClient implements ClientModInitializer {
     public static long stagger = 1000L;
     public static long joinJitter = 400L;
     public static String password = "Haslo-123";
+    public static boolean autoAuth = true;
 
     public static int formationMode = 1;
     public static double formationSpacing = 2.0;
@@ -438,6 +439,7 @@ public class AnabotyClient implements ClientModInitializer {
                     switch (key) {
                         case "address" -> address = value;
                         case "password" -> password = value;
+                        case "autoAuth" -> autoAuth = value.equalsIgnoreCase("true");
                         case "stagger" -> stagger = Math.max(200L, Long.parseLong(value));
                         case "joinJitter" -> joinJitter = Math.max(0L, Long.parseLong(value));
                         case "formationMode" -> formationMode = Math.clamp(Integer.parseInt(value), 0, 3);
@@ -492,6 +494,7 @@ public class AnabotyClient implements ClientModInitializer {
         ArrayList<String> lines = new ArrayList<>();
         lines.add("address=" + address);
         lines.add("password=" + password);
+        lines.add("autoAuth=" + autoAuth);
         lines.add("stagger=" + stagger);
         lines.add("joinJitter=" + joinJitter);
         lines.add("formationMode=" + formationMode);
