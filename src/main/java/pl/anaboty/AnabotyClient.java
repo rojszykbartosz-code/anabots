@@ -135,7 +135,7 @@ public class AnabotyClient implements ClientModInitializer {
         openKey = KeyBindingHelper.registerKeyBinding(new class_304(
             "key.anaboty.open",
             class_3675.class_307.field_1668,
-            class_3675.method_15985("key.keyboard.x").method_1444(),
+            class_3675.method_15985(org.lwjgl.glfw.GLFW.GLFW_KEY_X, -1).method_1444(),
             "category.anaboty"
         ));
         load();
@@ -364,6 +364,13 @@ public class AnabotyClient implements ClientModInitializer {
 
     public static boolean canLaunch() {
         if (problem() != null) return false;
+        for (int i = 0; i < count; ++i) {
+            if (!busy(i)) return true;
+        }
+        return false;
+    }
+
+    public static boolean hasIdle() {
         for (int i = 0; i < count; ++i) {
             if (!busy(i)) return true;
         }
