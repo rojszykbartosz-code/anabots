@@ -15,6 +15,8 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.ConnectException;
+import java.net.InetAddress;
+import java.net.Inet6Address;
 import java.net.InetSocketAddress;
 import java.net.Socket;
 import java.net.SocketException;
@@ -798,6 +800,116 @@ public class Bot implements Runnable {
                .method_27692(class_124.field_1065)
          );
       }
+   }
+
+   private void connectViaSocks5(Socket s, InetSocketAddress target) throws IOException {
+      String[] parts = this.proxySpec.split(":", 4);
+      if (parts.length < 2) {
+         throw new IOException("Nieprawidłowy format proxy: " + this.proxySpec);
+      }
+      String proxyHost = parts[0];
+      int proxyPort;
+      try {
+         proxyPort = Integer.parseInt(parts[1].trim());
+      } catch (NumberFormatException e) {
+         throw new IOException("Nieprawidłowy port proxy: " + parts[1]);
+      }
+      String user = parts.length > 2 ? parts[2] : null;
+      String pass = parts.length > 3 ? parts[3] : null;
+      boolean hasAuth = user != null && !user.isEmpty() && pass != null;
+
+      s.connect(new InetSocketAddress(proxyHost, proxyPort), 10000);
+      InputStream in = s.getInputStream();
+      OutputStream out = s.getOutputStream();
+
+      out.write(hasAuth ? new byte[]{0x05, 0x02, 0x00, 0x02} : new byte[]{0x05, 0x01, 0x00});
+      out.flush();
+
+      byte[] greeting = readExactly(in, 2);
+      if (greeting[0] != 0x05) {
+         throw new IOException("Serwer proxy nie obsługuje SOCKS5");
+      }
+      byte method = greeting[1];
+      if (method == 0x02) {
+         if (!hasAuth) {
+            throw new IOException("Proxy wymaga loginu i hasła");
+         }
+         byte[] userBytes = user.getBytes(StandardCharsets.UTF_8);
+         byte[] passBytes = pass.getBytes(StandardCharsets.UTF_8);
+         ByteArrayOutputStream authReq = new ByteArrayOutputStream();
+         authReq.write(0x01);
+         authReq.write(userBytes.length);
+         authReq.write(userBytes, 0, userBytes.length);
+         authReq.write(passBytes.length);
+         authReq.write(passBytes, 0, passBytes.length);
+         out.write(authReq.toByteArray());
+         out.flush();
+         byte[] authResp = readExactly(in, 2);
+         if (authResp[1] != 0x00) {
+            throw new IOException("Logowanie do proxy nieudane");
+         }
+      } else if (method == (byte) 0xFF) {
+         throw new IOException("Proxy odrzuciło dostępne metody autoryzacji");
+      } else if (method != 0x00) {
+         throw new IOException("Nieobsługiwana metoda autoryzacji SOCKS5: " + (method & 0xFF));
+      }
+
+      InetAddress resolvedAddr = target.getAddress();
+      byte atyp;
+      byte[] addrPayload;
+      if (resolvedAddr instanceof Inet6Address) {
+         atyp = 0x04;
+         addrPayload = resolvedAddr.getAddress();
+      } else if (resolvedAddr != null) {
+         atyp = 0x01;
+         addrPayload = resolvedAddr.getAddress();
+      } else {
+         byte[] hostBytes = target.getHostString().getBytes(StandardCharsets.UTF_8);
+         atyp = 0x03;
+         addrPayload = new byte[hostBytes.length + 1];
+         addrPayload[0] = (byte) hostBytes.length;
+         System.arraycopy(hostBytes, 0, addrPayload, 1, hostBytes.length);
+      }
+
+      ByteArrayOutputStream req = new ByteArrayOutputStream();
+      req.write(0x05);
+      req.write(0x01);
+      req.write(0x00);
+      req.write(atyp);
+      req.write(addrPayload, 0, addrPayload.length);
+      int port = target.getPort();
+      req.write((port >> 8) & 0xFF);
+      req.write(port & 0xFF);
+      out.write(req.toByteArray());
+      out.flush();
+
+      byte[] respHeader = readExactly(in, 4);
+      if (respHeader[0] != 0x05) {
+         throw new IOException("Nieprawidłowa odpowiedź serwera proxy");
+      }
+      if (respHeader[1] != 0x00) {
+         throw new IOException("Proxy odmówiło połączenia (kod " + (respHeader[1] & 0xFF) + ")");
+      }
+      switch (respHeader[3]) {
+         case 0x01 -> readExactly(in, 4 + 2);
+         case 0x04 -> readExactly(in, 16 + 2);
+         case 0x03 -> {
+            int len = readExactly(in, 1)[0] & 0xFF;
+            readExactly(in, len + 2);
+         }
+         default -> throw new IOException("Nieznany typ adresu w odpowiedzi proxy");
+      }
+   }
+
+   private static byte[] readExactly(InputStream in, int n) throws IOException {
+      byte[] buf = new byte[n];
+      int off = 0;
+      while (off < n) {
+         int r = in.read(buf, off, n - off);
+         if (r < 0) throw new EOFException("Proxy zamknęło połączenie podczas handshake SOCKS5");
+         off += r;
+      }
+      return buf;
    }
 
    private void connect() throws IOException {
