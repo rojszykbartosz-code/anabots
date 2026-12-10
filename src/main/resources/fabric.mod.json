@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "id": "anaboty",
+  "version": "${version}",
+  "name": "AnaBoty",
+  "description": "Multi-bot client – formacje, AFK, proxy SOCKS5, captcha, masowe komendy.",
+  "authors": ["Anaboty"],
+  "contact": {},
+  "license": "MIT",
+  "icon": "assets/anaboty/icon.png",
+  "environment": "client",
+  "entrypoints": {
+    "client": [
+      "pl.anaboty.AnabotyClient"
+    ]
+  },
+  "depends": {
+    "fabricloader": ">=0.16.0",
+    "minecraft": "~1.21.4",
+    "java": ">=21",
+    "fabric-api": "*"
+  }
+}
